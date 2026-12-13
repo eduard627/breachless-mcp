@@ -1,5 +1,7 @@
 # Breachless MCP server
 
+[![Breachless MCP connector](https://glama.ai/mcp/connectors/dev.breachless/rules/badges/score.svg)](https://glama.ai/mcp/connectors/dev.breachless/rules)
+
 Prop firm rules for 53 firms, for AI assistants. Each rule comes in the firm's own words, with a link to the firm's page and the date we checked it. A monitor reads the firms' rule pages every day.
 
 The firm's dashboard is the final word.
@@ -9,6 +11,7 @@ The firm's dashboard is the final word.
 - Site: https://breachless.dev
 - Setup guide: https://breachless.dev/ai
 - MCP Registry name: `dev.breachless/rules`
+- Glama: https://glama.ai/mcp/connectors/dev.breachless/rules (tool scores, health checks, try it in the MCP Inspector)
 
 This repository holds only this README, the registry entry (`server.json`) and the licence. The server code and the rule data are not here.
 
