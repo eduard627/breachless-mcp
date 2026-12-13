@@ -1,0 +1,34 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "dev.breachless/rules",
+  "title": "Breachless",
+  "description": "Prop firm rules for 53 firms, each in the firm's own words with source link and check date.",
+  "version": "1.0.2",
+  "websiteUrl": "https://breachless.dev/ai",
+  "repository": {
+    "url": "https://github.com/eduard627/breachless-mcp",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://breachless.dev/mcp"
+    }
+  ],
+  "icons": [
+    {
+      "src": "https://breachless.dev/icon-512.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "512x512"
+      ]
+    },
+    {
+      "src": "https://breachless.dev/favicon.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": [
+        "any"
+      ]
+    }
+  ]
+}
