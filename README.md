@@ -13,7 +13,7 @@ The firm's dashboard is the final word.
 - MCP Registry name: `dev.breachless/rules`
 - Glama: https://glama.ai/mcp/connectors/dev.breachless/rules (tool scores, health checks, try it in the MCP Inspector)
 
-This repository holds only this README, the registry entry (`server.json`) and the licence. The server code and the rule data are not here.
+This repository holds the server code (the same code that runs at `https://breachless.dev/mcp`) and a small wrapper to run it on your own computer. The rule data is not in the repository: the server downloads it from https://breachless.dev/mcp-data.json, which is rebuilt with every update of the site.
 
 ## Tools
 
@@ -70,6 +70,30 @@ Plugins > + > Add custom MCP server. Name Breachless, URL `https://breachless.de
 }
 ```
 
+## Run it locally
+
+Node.js 20 or newer.
+
+```
+git clone https://github.com/eduard627/breachless-mcp
+cd breachless-mcp
+npm install
+npm start
+```
+
+The server is then at `http://127.0.0.1:3000/mcp` (streamable HTTP; `PORT=4000 npm start` for another port). Point your client there instead of `https://breachless.dev/mcp`.
+
+- On start it downloads https://breachless.dev/mcp-data.json into `api/_data/mcp.json`, and again when that copy is more than a day old (`npm start -- --refresh` to download now). If the download fails, it keeps using the copy it has.
+- It listens on 127.0.0.1 only and refuses requests from web pages of other sites.
+- Read-only: it answers from that file and calls nothing else. It writes one log line per tool call (tool name and client type), nothing more.
+- `npm test` checks the repository and starts the server once.
+
+Files: `api/mcp.mjs` (the MCP endpoint), `api/_mcp_tools.js` (the five tools), `api/_mcp_calc.js` (the calculator of the firm pages), `local.mjs` (the local wrapper).
+
+## Data
+
+https://breachless.dev/mcp-data.json is the file the server reads, the same on breachless.dev and here. The field `built` gives the build date; `license` repeats the terms below.
+
 ## Questions to try
 
 - What is the daily loss limit on the FTMO 2-Step, and when does the day start in UTC?
@@ -86,4 +110,8 @@ Eduard Meshchanin, https://breachless.dev
 
 ## Licence
 
-MIT, for this README and the config examples (see LICENSE). The rule data served by https://breachless.dev is not covered by this licence.
+Code: MIT (see LICENSE).
+
+Data (https://breachless.dev/mcp-data.json and anything made from it): CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) for our part: the structure, the statuses, the dates and the rule texts we wrote. Attribution: "Source: breachless.dev" with a link to https://breachless.dev.
+
+Quotes: the word-for-word quotes in the data (`firm_quote` and other quote fields) belong to the firms they are quoted from. They are given as quotes, each with its source, and the CC BY licence does not cover them.
