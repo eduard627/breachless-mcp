@@ -35,14 +35,41 @@ function futFloors(p, x){
            soft: !!(d && d.soft)};
   if (p.contracts && p.contracts.max && p.contracts.max[x.size]) {
     var c = p.contracts.max[x.size], ratio = p.contracts.ratio || 10, lim = c.minis != null ? c.minis : c.micros / ratio;
+    var microsOnly = c.minis == null;  // {"minis": null, "micros": N}: no minis at all, whatever N is
     if (p.scaling && p.scaling[x.size]) {  // the step reached by the balance at the start of the day (below the first step: the first step)
       var steps = p.scaling[x.size], gain = x.sod - x.start;
       lim = Math.min(steps[0][1], lim);
       for (var i = 0; i < steps.length; i++) if (gain >= steps[i][0]) lim = Math.min(steps[i][1], c.minis != null ? c.minis : lim);
     }
     var used = (x.minis || 0) + (x.micros || 0) / ratio;
-    r.contracts = {limit: lim, micros: c.micros != null ? Math.round(lim * ratio) : null, used: used, over: used > lim + 1e-9};
+    r.contracts = {limit: lim, micros: c.micros != null ? Math.round(lim * ratio) : null, used: used,
+                   over: used > lim + 1e-9 || (microsOnly && (x.minis || 0) > 0), microsOnly: microsOnly};
   }
   return r;
+}
+function futUsd(v){ return (v < 0 ? '-$' : '$') + Math.abs(Math.round(v)).toLocaleString('en-US') }
+function futWords(r, eq){
+  // The words of a result: a soft daily floor is a pause for the day, never a breach; the max-loss floor
+  // (and a hard daily floor) keeps the breach wording. state: ok | pause | breach (room at or below 0).
+  if (r.floor === -Infinity) return {label: 'Room before a breach', room: null, state: 'ok', text: 'No loss limit on this stage.'};
+  var pause = r.binds === 'daily' && r.soft, maxGone = r.max !== null && eq <= r.max;
+  if (maxGone) pause = false;  // under the max-loss floor too: a breach, whatever the daily floor
+  var state = r.room > 0 ? 'ok' : (pause ? 'pause' : 'breach');
+  var room = r.room > 0 ? futUsd(r.room) : (state === 'pause' ? 'Paused for the day' : 'Breached');
+  var parts = [];
+  if (r.max !== null) parts.push('Max loss floor ' + futUsd(r.max));
+  if (r.daily !== null) parts.push((parts.length ? 'daily ' : 'Daily ') + (r.soft ? 'pause at ' : 'floor ') + futUsd(r.daily)
+                                   + (r.soft ? ' (soft: the account is not failed)' : ''));
+  var text = pause
+    ? 'Daily pause at equity ' + futUsd(r.daily) + ' (soft limit: trading stops for the day, the account is not failed).'
+      + (r.max !== null ? ' Breach at equity ' + futUsd(r.max) + ': the max loss floor.' : '')
+    : (r.binds === 'daily' && r.soft  // a binding soft floor under which the max floor is gone too: the max floor is the breach
+       ? 'Breach at equity ' + futUsd(r.max) + ' — max loss. '
+       : 'Breach at equity ' + futUsd(r.floor) + ' — ' + (r.binds === 'daily' ? 'daily loss' : 'max loss') + ' binds. ') + parts.join(', ') + '.';
+  return {label: pause ? 'Room before the daily pause' : 'Room before a breach', room: room, state: state, text: text};
+}
+function futPaidLabel(p){
+  // the lock comes with a payout request at some firms (max_loss.lock.on: payout_request), with a paid payout at others
+  return p.max && p.max.payoutRequest ? 'A payout has been requested' : 'A payout has been completed';
 }
 module.exports = { floors, futFloors };
