@@ -203,11 +203,14 @@ function roomBeforeBreach(args, now = new Date()) {
       return finish(Object.assign(res, { plan: p.id, plan_label: p.label,
         use_page_calculator: `Use the calculator on ${f.page}#calculator: ${p.page_only}.` }));
     }
-    const x = { size: num(args.size), sod: num(args.start_of_day_balance), sodEq: num(args.start_of_day_equity), eq: num(args.equity),
+    const x = { size: num(args.size), sod: num(args.start_of_day_balance), sodEq: num(args.start_of_day_equity), hcb: num(args.highest_closed_balance_24h), eq: num(args.equity),
       peak: num(args.highest_balance), paid: !!(p.max && p.max.payoutLock && args.payout_done) };
     if (!isFinite(x.size) || x.size <= 0) throw new ToolError("size: the account size in dollars, e.g. 100000.");
     if (!isFinite(x.eq)) throw new ToolError("equity: the equity now, in dollars.");
     if (p.daily && !isFinite(x.sod)) throw new ToolError("start_of_day_balance: the balance (or equity, if the plan uses equity) at the last day start.");
+    if (p.daily && p.daily.alt === "hcb24" && !isFinite(x.hcb)) {
+      throw new ToolError("highest_closed_balance_24h: this firm's pages measure the daily loss from two bases (equity at the day start, and the highest closed balance of the last 24 hours) and neither is stricter in every case; give both, the floor uses the higher one. Without it there is no room to give.");
+    }
     if (!isFinite(x.sodEq)) x.sodEq = x.sod;
     if (!isFinite(x.peak)) x.peak = 0;
     const r = calc.floors(p, x);
@@ -222,6 +225,7 @@ function roomBeforeBreach(args, now = new Date()) {
     if (p.float) res.open_loss_limit = `${p.float.name}${p.float.funded ? " (funded account)" : ""}: limit on the open loss of all positions together ${usd(p.float.pct / 100 * x.size)} (${p.float.pct}% of the starting balance). ${p.float.warn}`.trim();
     if (p.daily && p.daily.basis === "high_closed_balance_24h") res.daily_basis = "start_of_day_balance here means the highest closed balance of the last 24 hours.";
     if (p.daily && p.daily.basis === "sod_equity") res.daily_basis = "start_of_day_balance here means the equity at the day start.";
+    if (p.daily && p.daily.alt === "hcb24") res.daily_basis = "start_of_day_balance here means the equity at the day start; the daily floor is measured from the higher of it and highest_closed_balance_24h (the firm's pages give both bases).";
     if (p.max && p.max.mode === "step_lock") res.highest_balance_meaning = `The ${p.max.trigon === "balance" ? "balance" : "equity"} when it first reached +${p.max.trig}% (leave it out if not yet).`;
     if (f.day_start) res.next_day_start = withNext(f.day_start, now).utc;
     const own = f.plans.find(q => p.id === q.id || p.id.startsWith(q.id + "_"));

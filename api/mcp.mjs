@@ -126,7 +126,7 @@ const handler = createMcpHandler(server => {
     title: "Room before a breach",
     description: "The calculator of the firm's page on breachless.dev: daily floor, max-loss floor, which binds, and the room left in dollars. "
       + "CFD and crypto plans: size in dollars, start_of_day_balance, equity, highest_balance (trailing or step plans), start_of_day_equity (plans that use "
-      + "the higher of balance and equity); stage (e.g. phase_1, funded) where the plan's limits differ by stage. Futures plans: plan and stage, size (e.g. 50K), start_of_day_balance (balance at the start of this trading day), "
+      + "the higher of balance and equity), highest_closed_balance_24h (plans whose pages also measure the daily loss from the highest closed balance of the last 24 hours: required there, the floor uses the higher base); stage (e.g. phase_1, funded) where the plan's limits differ by stage. Futures plans: plan and stage, size (e.g. 50K), start_of_day_balance (balance at the start of this trading day), "
       + "equity, highest_balance (highest end-of-day balance), payout_done, minis, micros. It does not size positions." + NOTE,
     inputSchema: z.object({
       firm: z.string().max(80),
@@ -136,6 +136,7 @@ const handler = createMcpHandler(server => {
       start_of_day_balance: z.number().optional(),
       equity: z.number(),
       start_of_day_equity: z.number().optional(),
+      highest_closed_balance_24h: z.number().optional(),
       highest_balance: z.number().optional(),
       payout_done: z.boolean().optional(),
       minis: z.number().optional(),
