@@ -122,6 +122,8 @@ const handler = createMcpHandler(server => {
     annotations: RO,
   }, answer(T.ruleChanges));
 
+  // Numbers may also come as numeric strings (clients with an older tool list send "10200"); other strings are refused.
+  const NUM = z.union([z.number(), z.string().max(30).regex(/^\s*-?\d+(\.\d+)?\s*$/, "a number")]);
   server.registerTool("room_before_breach", {
     title: "Room before a breach",
     description: "The calculator of the firm's page on breachless.dev: daily floor, max-loss floor, which binds, and the room left in dollars. "
@@ -133,14 +135,14 @@ const handler = createMcpHandler(server => {
       plan: z.string().max(80),
       stage: z.string().max(40).optional(),
       size: z.union([z.number(), z.string().max(20)]),
-      start_of_day_balance: z.number().optional(),
-      equity: z.number(),
-      start_of_day_equity: z.number().optional(),
-      highest_closed_balance_24h: z.number().optional(),
-      highest_balance: z.number().optional(),
+      start_of_day_balance: NUM.optional(),
+      equity: NUM,
+      start_of_day_equity: NUM.optional(),
+      highest_closed_balance_24h: NUM.optional(),
+      highest_balance: NUM.optional(),
       payout_done: z.boolean().optional(),
-      minis: z.number().optional(),
-      micros: z.number().optional(),
+      minis: NUM.optional(),
+      micros: NUM.optional(),
     }),
     annotations: RO,
   }, answer(T.roomBeforeBreach));
