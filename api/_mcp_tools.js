@@ -248,12 +248,23 @@ function roomBeforeBreach(args, now = new Date()) {
     if (!isFinite(x.high)) x.high = x.start;
     const r = calc.futFloors(p, x);
     const none = r.floor === -Infinity;
+    // a soft daily floor that binds is a pause for the day, as the page says (futWords): never "Breached" while the max-loss
+    // floor still holds
+    const maxGone = r.max !== null && x.eq <= r.max, pause = !none && r.binds === "daily" && r.soft && !maxGone;
     Object.assign(res, { plan: p.id, plan_label: p.label, size: key, starting_balance: start, inputs: x,
       daily_floor: r.daily, max_loss_floor: r.max, breach_at_equity: none ? null : r.floor,
-      binds: none ? null : (r.binds === "daily" ? "daily loss" : "max loss"), room: none ? null : r.room, breached: !none && r.room <= 0,
-      summary: none ? "No loss limit on this stage." : (r.room > 0 ? `Room before breach: ${usd(r.room)}. ` : "Breached. ")
-        + `Breach at equity ${usd(r.floor)}; the ${r.binds === "daily" ? "daily loss" : "max loss"} floor binds.`
-        + (r.max !== null ? ` Max loss floor ${usd(r.max)}.` : "") + (r.daily !== null ? ` Daily floor ${usd(r.daily)}${r.soft ? " (soft: ends the day, the account is not failed)" : ""}.` : "") });
+      binds: none ? null : (r.binds === "daily" ? "daily loss" : "max loss"), room: none ? null : r.room, breached: !none && r.room <= 0 && !pause,
+      paused: pause && r.room <= 0,
+      summary: none ? "No loss limit on this stage." : pause
+        ? (r.room > 0 ? `Room before the daily pause: ${usd(r.room)}. ` : "Paused for the day. ")
+          + `Daily pause at equity ${usd(r.daily)} (soft limit: trading stops for the day, the account is not failed).`
+          + (r.max !== null ? ` Breach at equity ${usd(r.max)}: the max loss floor.` : "")
+        : (r.binds === "daily" && r.soft && maxGone
+          ? `Breached. Breach at equity ${usd(r.max)}: the max loss floor.`
+          : (r.room > 0 ? `Room before breach: ${usd(r.room)}. ` : "Breached. ")
+            + `Breach at equity ${usd(r.floor)}; the ${r.binds === "daily" ? "daily loss" : "max loss"} floor binds.`)
+          + (r.max !== null ? ` Max loss floor ${usd(r.max)}.` : "") + (r.daily !== null ? ` Daily floor ${usd(r.daily)}${r.soft ? " (soft: ends the day, the account is not failed)" : ""}.` : "") });
+    if (r.daily !== null && r.soft) res.daily_limit_kind = "pause (soft: hitting it ends the trading day, the account is not failed)";
     if (start !== sizes[key]) res.balance_scale = `This stage starts at a balance of ${usd(start)}, not ${usd(sizes[key])}: give start_of_day_balance, highest_balance and equity as the dashboard shows them on that scale.`;
     if (p.dailyNone) res.daily_note = p.dailyNone;
     if (p.note) res.plan_note = p.note;
