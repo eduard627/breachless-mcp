@@ -234,8 +234,8 @@ function roomBeforeBreach(args, now = new Date()) {
     let p = fut.find(q => norm(q.id) === want);
     if (!p) {
       const st = norm(args.stage);
-      const cand = fut.filter(q => !st || norm(q.id.split("__")[1]).includes(st) || norm(q.label).includes(st));
-      if (cand.length !== 1) throw new ToolError(`Name the stage too. Options: ${fut.map(q => `${q.id} (${q.label})`).join("; ")}.`);
+      const cand = fut.filter(q => !st || norm(q.id) === st || norm(q.id.split("__")[1]).includes(st) || norm(q.label).includes(st));
+      if (cand.length !== 1) throw new ToolError(`Name the stage too: stage is one of ${fut.map(q => `${q.id.split("__")[1]} (${q.label})`).join("; ")}.`);
       p = cand[0];
     }
     const sizes = p.sizes;
@@ -252,7 +252,10 @@ function roomBeforeBreach(args, now = new Date()) {
     // floor still holds
     const maxGone = r.max !== null && x.eq <= r.max, pause = !none && r.binds === "daily" && r.soft && !maxGone;
     Object.assign(res, { plan: p.id, plan_label: p.label, size: key, starting_balance: start, inputs: x,
-      daily_floor: r.daily, max_loss_floor: r.max, breach_at_equity: none ? null : r.floor,
+      daily_floor: r.daily, max_loss_floor: r.max,
+      // a soft daily floor is not a breach: the breach is the max-loss floor; the daily floor is the pause
+      breach_at_equity: none ? null : (r.binds === "daily" && r.soft ? r.max : r.floor),
+      ...(r.daily !== null && r.soft ? { pause_at_equity: r.daily } : {}),
       binds: none ? null : (r.binds === "daily" ? "daily loss" : "max loss"), room: none ? null : r.room, breached: !none && r.room <= 0 && !pause,
       paused: pause && r.room <= 0,
       summary: none ? "No loss limit on this stage." : pause
