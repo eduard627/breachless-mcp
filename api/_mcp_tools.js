@@ -260,17 +260,21 @@ function roomBeforeBreach(args, now = new Date()) {
       paused: pause && r.room <= 0,
       summary: none ? "No loss limit on this stage." : pause
         ? (r.room > 0 ? `Room before the daily pause: ${usd(r.room)}. ` : "Paused for the day. ")
-          + `Daily pause at equity ${usd(r.daily)} (soft limit: trading stops for the day, the account is not failed).`
+          + `Daily pause at equity ${usd(r.daily)}` + (r.softIf ? " (at or above the starting balance: trading stops for the day, the account is not failed; if the closing fills leave the balance below the starting balance, the account fails)." : " (soft limit: trading stops for the day, the account is not failed).")
           + (r.max !== null ? ` Breach at equity ${usd(r.max)}: the max loss floor.` : "")
         : (r.binds === "daily" && r.soft && maxGone
           ? `Breached. Breach at equity ${usd(r.max)}: the max loss floor.`
           : (r.room > 0 ? `Room before breach: ${usd(r.room)}. ` : "Breached. ")
             + `Breach at equity ${usd(r.floor)}; the ${r.binds === "daily" ? "daily loss" : "max loss"} floor binds.`)
-          + (r.max !== null ? ` Max loss floor ${usd(r.max)}.` : "") + (r.daily !== null ? ` Daily floor ${usd(r.daily)}${r.soft ? " (soft: ends the day, the account is not failed)" : ""}.` : "") });
-    if (r.daily !== null && r.soft) res.daily_limit_kind = "pause (soft: hitting it ends the trading day, the account is not failed)";
+          + (r.max !== null ? ` Max loss floor ${usd(r.max)}.` : "") + (r.daily !== null ? ` Daily floor ${usd(r.daily)}${r.soft ? (r.softIf ? " (at or above the starting balance: ends the day, the account is not failed; if the closing fills leave the balance below the starting balance, the account fails)" : " (soft: ends the day, the account is not failed)") : ""}.` : "")
+          + (r.softIf && !r.soft && r.daily !== null ? " The daily floor is below the starting balance: hitting it fails the account." : "") });
+    if (r.daily !== null && r.softIf) res.daily_limit_kind = r.soft ? "pause (the daily floor is at or above the starting balance)" : "breach (the daily floor is below the starting balance)";
+    else if (r.daily !== null && r.soft) res.daily_limit_kind = "pause (soft: hitting it ends the trading day, the account is not failed)";
     if (start !== sizes[key]) res.balance_scale = `This stage starts at a balance of ${usd(start)}, not ${usd(sizes[key])}: give start_of_day_balance, highest_balance and equity as the dashboard shows them on that scale.`;
     if (p.dailyNone) res.daily_note = p.dailyNone;
     if (p.note) res.plan_note = p.note;
+    // the page's line under the calculator: commissions count toward the firm's limits and are not in these numbers
+    if (C.costs_note) res.commissions_note = C.costs_note + ": leave room for the commission of the next trade.";
     if (r.contracts) res.contracts = r.contracts;
     if (p.max && p.max.mode !== "static") res.highest_balance_meaning = p.max.mode === "trailing" ? "The highest balance so far, open profit included." : "The highest end-of-day balance so far.";
     if (f.futures && f.futures.day_start) res.next_trading_day_start = withNext(f.futures.day_start, now).utc;

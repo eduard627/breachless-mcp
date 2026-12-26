@@ -31,8 +31,10 @@ function futFloors(p, x){
   }
   if (d && d.amt && d.amt[x.size] != null) daily = x.sod - d.amt[x.size];
   var floor = Math.max(daily === null ? -Infinity : daily, maxf === null ? -Infinity : maxf);
+  // softIfStart (TPT EOD): a pause only when the balance after hitting the daily floor is at or above the starting balance
+  var softIf = !!(d && d.softIfStart), soft = !!(d && d.soft) && (!softIf || (daily !== null && daily >= x.start));
   var r = {max: maxf, daily: daily, floor: floor, room: x.eq - floor, binds: (daily !== null && (maxf === null || daily >= maxf)) ? 'daily' : 'max',
-           soft: !!(d && d.soft)};
+           soft: soft, softIf: softIf};
   if (p.contracts && p.contracts.max && p.contracts.max[x.size]) {
     var c = p.contracts.max[x.size], ratio = p.contracts.ratio || 10, lim = c.minis != null ? c.minis : c.micros / ratio;
     var microsOnly = c.minis == null;  // {"minis": null, "micros": N}: no minis at all, whatever N is
@@ -61,11 +63,14 @@ function futWords(r, eq){
   if (r.daily !== null) parts.push((parts.length ? 'daily ' : 'Daily ') + (r.soft ? 'pause at ' : 'floor ') + futUsd(r.daily)
                                    + (r.soft ? ' (soft: the account is not failed)' : ''));
   var text = pause
-    ? 'Daily pause at equity ' + futUsd(r.daily) + ' (soft limit: trading stops for the day, the account is not failed).'
+    ? 'Daily pause at equity ' + futUsd(r.daily) + (r.softIf
+        ? ' (at or above the starting balance: trading stops for the day, the account is not failed; if the closing fills leave the balance below the starting balance, the account fails).'
+        : ' (soft limit: trading stops for the day, the account is not failed).')
       + (r.max !== null ? ' Breach at equity ' + futUsd(r.max) + ': the max loss floor.' : '')
     : (r.binds === 'daily' && r.soft  // a binding soft floor under which the max floor is gone too: the max floor is the breach
        ? 'Breach at equity ' + futUsd(r.max) + ' — max loss. '
-       : 'Breach at equity ' + futUsd(r.floor) + ' — ' + (r.binds === 'daily' ? 'daily loss' : 'max loss') + ' binds. ') + parts.join(', ') + '.';
+       : 'Breach at equity ' + futUsd(r.floor) + ' — ' + (r.binds === 'daily' ? 'daily loss' : 'max loss') + ' binds. ') + parts.join(', ') + '.'
+      + (r.softIf && !r.soft && r.daily !== null ? ' The daily floor is below the starting balance: hitting it fails the account.' : '');
   return {label: pause ? 'Room before the daily pause' : 'Room before a breach', room: room, state: state, text: text};
 }
 function futPaidLabel(p){
