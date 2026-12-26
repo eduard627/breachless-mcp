@@ -4,7 +4,7 @@ function floors(p, x){
   var daily = null, maxf = null;
   if (p.daily) {
     var base = p.daily.basis === 'max_bal_eq' ? Math.max(x.sod, x.sodEq) : p.daily.alt === 'hcb24' ? Math.max(x.sod, x.hcb) : x.sod;
-    daily = base - p.daily.pct / 100 * (p.daily.of === 'initial_balance' ? x.size : base);
+    daily = base - p.daily.pct / 100 * (p.daily.of === 'initial_balance' ? x.size : p.daily.of === 'lower_of_initial_and_base' ? Math.min(x.size, base) : base);
   }
   if (p.max) {
     var m = p.max, a = m.pct / 100 * x.size;
@@ -15,6 +15,20 @@ function floors(p, x){
   }
   var floor = Math.max(daily === null ? -Infinity : daily, maxf === null ? -Infinity : maxf);
   return {daily: daily, max: maxf, floor: floor, binds: (daily !== null && (maxf === null || daily >= maxf)) ? 'daily' : 'max', room: x.eq - floor};
+}
+function floatCheck(f, size, rows, trade){
+  var cap = f.pct / 100 * size, now = 0, stops = 0, miss = [];
+  (rows || []).forEach(function(r, i){
+    var o = r[0], s = r[1], eo = (o === '' || o === null || o === undefined), es = (s === '' || s === null || s === undefined);
+    if (eo && es) return;
+    if (eo || !isFinite(Number(o))) { miss.push('the open loss of position ' + (i + 1)); return; }
+    if (es || !isFinite(Number(s))) { miss.push('the loss at the stop of position ' + (i + 1)); return; }
+    var ov = Math.abs(Number(o)), sv = Math.abs(Number(s));
+    now += ov; stops += Math.max(ov, sv);
+  });
+  var r = {cap: cap, now: now, stops: stops, room: cap - now, miss: miss};
+  if (trade !== undefined && trade !== null) { r.withTrade = stops + Math.abs(trade); r.fits = !miss.length && r.withTrade < cap; }
+  return r;
 }
 function futFloors(p, x){
   // x: size (label), start (starting balance), sod (balance at the start of the trading day), high (highest end-of-day balance,
@@ -77,4 +91,4 @@ function futPaidLabel(p){
   // the lock comes with a payout request at some firms (max_loss.lock.on: payout_request), with a paid payout at others
   return p.max && p.max.payoutRequest ? 'A payout has been requested' : 'A payout has been completed';
 }
-module.exports = { floors, futFloors };
+module.exports = { floors, floatCheck, futFloors };
