@@ -290,8 +290,8 @@ function roomBeforeBreach(args, now = new Date()) {
     if (start !== sizes[key]) res.balance_scale = `This stage starts at a balance of ${usd(start)}, not ${usd(sizes[key])}: give start_of_day_balance, highest_balance and equity as the dashboard shows them on that scale.`;
     if (p.dailyNone) res.daily_note = p.dailyNone;
     if (p.note) res.plan_note = p.note;
-    // the page's line under the calculator: commissions count toward the firm's limits and are not in these numbers
-    if (C.costs_note) res.commissions_note = C.costs_note + ": leave room for the commission of the next trade.";
+    // the page's line under the calculator for this plan: commissions are not in these numbers
+    if (C.costs_by_plan && C.costs_by_plan[p.plan]) res.commissions_note = C.costs_by_plan[p.plan];
     if (r.contracts) res.contracts = r.contracts;
     if (p.max && p.max.mode !== "static") res.highest_balance_meaning = p.max.mode === "trailing" ? "The highest balance so far, open profit included." : "The highest end-of-day balance so far.";
     if (f.futures && f.futures.day_start) res.next_trading_day_start = withNext(f.futures.day_start, now).utc;
