@@ -17,18 +17,34 @@ function floors(p, x){
   return {daily: daily, max: maxf, floor: floor, binds: (daily !== null && (maxf === null || daily >= maxf)) ? 'daily' : 'max', room: x.eq - floor};
 }
 function floatCheck(f, size, rows, trade){
-  var cap = f.pct / 100 * size, now = 0, stops = 0, miss = [];
+  // rows: [open loss now, loss at the stop, no stop (true/false)] for each open position
+  var cap = f.pct / 100 * size, now = 0, stops = 0, extra = 0, miss = [], noStop = [];
   (rows || []).forEach(function(r, i){
-    var o = r[0], s = r[1], eo = (o === '' || o === null || o === undefined), es = (s === '' || s === null || s === undefined);
-    if (eo && es) return;
+    var o = r[0], s = r[1], ns = !!r[2], eo = (o === '' || o === null || o === undefined), es = (s === '' || s === null || s === undefined);
+    if (eo && es && !ns) return;
     if (eo || !isFinite(Number(o))) { miss.push('the open loss of position ' + (i + 1)); return; }
+    var ov = Math.abs(Number(o));
+    if (ns) { now += ov; stops += ov; noStop.push(i + 1); return; }
     if (es || !isFinite(Number(s))) { miss.push('the loss at the stop of position ' + (i + 1)); return; }
-    var ov = Math.abs(Number(o)), sv = Math.abs(Number(s));
-    now += ov; stops += Math.max(ov, sv);
+    var sv = Math.abs(Number(s));
+    now += ov; stops += Math.max(ov, sv); extra += Math.max(0, sv - ov);
   });
-  var r = {cap: cap, now: now, stops: stops, room: cap - now, miss: miss};
-  if (trade !== undefined && trade !== null) { r.withTrade = stops + Math.abs(trade); r.fits = !miss.length && r.withTrade < cap; }
+  var r = {cap: cap, now: now, stops: stops, extra: extra, room: cap - now, left: cap - stops, miss: miss, noStop: noStop,
+           nowHit: now >= cap - 0.005, stopsHit: stops >= cap - 0.005};
+  r.known = !miss.length && !noStop.length;
+  if (trade !== undefined && trade !== null) { r.withTrade = stops + Math.abs(trade); r.fits = r.known && r.withTrade < cap - 0.005; }
   return r;
+}
+function floatWords(r, usd){
+  // the two lines the buyer reads; state ok | warn | bad (ok only when the worst case is known and below the limit)
+  var C = usd(r.cap), w = {now: 'Open loss now: ' + usd(r.now) + ' of ' + C + (r.nowHit ? ', limit reached' : ''), nostop: ''};
+  if (r.stopsHit && !r.known) w.worst = 'If every stop is hit: at least ' + usd(r.stops) + ' of ' + C + ', limit reached';
+  else if (r.miss.length) w.worst = "If every stop is hit: can't check, add " + r.miss.join(', ');
+  else if (r.noStop.length) w.worst = "If every stop is hit: can't be worked out";
+  else w.worst = 'If every stop is hit: ' + usd(r.stops) + ' of ' + C + (r.stopsHit ? ', limit reached' : ', ' + usd(r.left) + ' left');
+  if (r.noStop.length) w.nostop = "No stop: the loss can go past the limit, it can't be worked out (position " + r.noStop.join(', ') + ').';
+  w.state = (r.nowHit || r.stopsHit) ? 'bad' : r.known ? 'ok' : 'warn';
+  return w;
 }
 function futFloors(p, x){
   // x: size (label), start (starting balance), sod (balance at the start of the trading day), high (highest end-of-day balance,
@@ -91,4 +107,4 @@ function futPaidLabel(p){
   // the lock comes with a payout request at some firms (max_loss.lock.on: payout_request), with a paid payout at others
   return p.max && p.max.payoutRequest ? 'A payout has been requested' : 'A payout has been completed';
 }
-module.exports = { floors, floatCheck, futFloors };
+module.exports = { floors, floatCheck, floatWords, futFloors };

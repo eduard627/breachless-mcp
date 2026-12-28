@@ -223,21 +223,28 @@ function roomBeforeBreach(args, now = new Date()) {
     if (p.note) res.plan_note = p.note;
     if (p.stage_note) res.stage_note = p.stage_note;
     if (p.float) res.open_loss_limit = `${p.float.name}${p.float.funded ? " (funded account)" : ""}: limit on the open loss of all positions together ${usd(p.float.pct / 100 * x.size)} (${p.float.pct}% of the starting balance). ${p.float.warn}`.trim();
-    // Open-loss limit measured per position: the page's floatCheck on the same rows.
-    const rows = Array.isArray(args.open_positions) ? args.open_positions.map(o => [o ? o.open_loss : undefined, o ? o.loss_at_stop : undefined]) : [];
+    // Open-loss limit measured per position: the page's floatCheck and floatWords on the same rows (two lines: now, and if every stop is hit).
+    const rows = Array.isArray(args.open_positions) ? args.open_positions.map(o => [o ? o.open_loss : undefined, o ? o.loss_at_stop : undefined, !!(o && o.no_stop)]) : [];
     const fc = p.float && p.float.rows ? calc.floatCheck(p.float, x.size, rows) : null;
-    if (fc) res.open_loss_check = fc.miss.length ? `Can't check the ${p.float.name}: add ${fc.miss.join(", ")}.`
-      : `${p.float.name}: open loss now ${usd(fc.now)} of ${usd(fc.cap)}, ${fc.room > 0 ? "room " + usd(fc.room) : "reached"}. If every open position reaches its stop: ${usd(fc.stops)}.`
+    if (fc) {
+      const w = calc.floatWords(fc, usd);
+      res.open_loss_check = `${p.float.name}: ${w.now}. ${w.worst}.` + (w.nostop ? " " + w.nostop : "")
         + (rows.length ? "" : " No open_positions given: counted as no open positions.");
+      res.open_loss_state = w.state === "ok" ? "below_limit" : w.state === "bad" ? "limit_reached" : "cant_check";
+    }
     if (args.next_trade_loss !== undefined) {
       const L = Math.abs(num(args.next_trade_loss));
       if (!isFinite(L)) throw new ToolError("next_trade_loss: the new trade's loss at its stop, fees included, in dollars.");
+      // room for the new trade: the room now minus what the open positions still lose before their stops (the page does the same)
+      const extra = fc ? fc.extra : 0, room = r.room - extra, aft = extra > 0 ? " once the open positions reach their stops" : "";
       let v, why;
       if (r.room <= 0) { v = "breached"; why = "There is no room left for a new trade."; }
+      else if (fc && fc.noStop.length) { v = "cant_check"; why = `No stop: the loss can go past the limit, it can't be worked out (position ${fc.noStop.join(", ")}). Set a stop on it first.`; }
+      else if (room <= 0) { v = "doesnt_fit"; why = `If the open positions reach their stops, ${usd(extra)} more is lost and no room is left for a new trade.`; }
       else if (fc && fc.miss.length) { v = "cant_check"; why = `${p.float.name}: add ${fc.miss.join(", ")}.`; }
       else if (fc && !calc.floatCheck(p.float, x.size, rows, L).fits) { v = "doesnt_fit"; why = `${p.float.name}: with this trade, if every open position reaches its stop, the open loss is ${usd(fc.stops + L)}; the limit is ${usd(fc.cap)} and reaching it already counts.`; }
-      else if (L <= r.room * 0.999) { v = "fits"; why = `Stop-out costs ${usd(L)}; the room is ${usd(r.room)}.`; }
-      else { v = "doesnt_fit"; why = `Stop-out costs ${usd(L)}, more than the ${usd(r.room)} left.`; }
+      else if (L <= room * 0.999) { v = "fits"; why = `Stop-out costs ${usd(L)}; the room is ${usd(room)}${aft}.`; }
+      else { v = "doesnt_fit"; why = `Stop-out costs ${usd(L)}, more than the ${usd(room)} left${aft}.`; }
       res.next_trade = { verdict: v, why };
     }
     if (p.daily && p.daily.basis === "high_closed_balance_24h") res.daily_basis = "start_of_day_balance here means the highest closed balance of the last 24 hours.";

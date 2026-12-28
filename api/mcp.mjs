@@ -129,7 +129,7 @@ const handler = createMcpHandler(server => {
     description: "The calculator of the firm's page on breachless.dev: daily floor, max-loss floor, which binds, and the room left in dollars. "
       + "CFD and crypto plans: size in dollars, start_of_day_balance, equity, highest_balance (trailing or step plans), start_of_day_equity (plans that use "
       + "the higher of balance and equity), highest_closed_balance_24h (plans whose pages also measure the daily loss from the highest closed balance of the last 24 hours: required there, the floor uses the higher base); stage (e.g. phase_1, funded) where the plan's limits differ by stage. Futures plans: plan and stage, size (e.g. 50K), start_of_day_balance (balance at the start of this trading day), "
-      + "equity, highest_balance (highest end-of-day balance), payout_done, minis, micros. Optional for CFD and crypto plans: next_trade_loss (a planned trade's loss at its stop, fees included: fits or not), open_positions (open_loss and loss_at_stop of each open position, for plans whose open-loss limit the calculator checks per position). It does not size positions." + NOTE,
+      + "equity, highest_balance (highest end-of-day balance), payout_done, minis, micros. Optional for CFD and crypto plans: next_trade_loss (a planned trade's loss at its stop, fees included: fits or not), open_positions (open_loss and loss_at_stop of each open position, or no_stop: true for a position without a stop, for plans whose open-loss limit the calculator checks per position; the room for next_trade_loss then leaves out what the open positions still lose before their stops). It does not size positions." + NOTE,
     inputSchema: z.object({
       firm: z.string().max(80),
       plan: z.string().max(80),
@@ -144,7 +144,7 @@ const handler = createMcpHandler(server => {
       minis: NUM.optional(),
       micros: NUM.optional(),
       next_trade_loss: NUM.optional(),
-      open_positions: z.array(z.object({ open_loss: NUM.optional(), loss_at_stop: NUM.optional() })).max(20).optional(),
+      open_positions: z.array(z.object({ open_loss: NUM.optional(), loss_at_stop: NUM.optional(), no_stop: z.boolean().optional() })).max(20).optional(),
     }),
     annotations: RO,
   }, answer(T.roomBeforeBreach));
