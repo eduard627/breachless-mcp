@@ -241,6 +241,7 @@ function roomBeforeBreach(args, now = new Date()) {
       if (r.room <= 0) { v = "breached"; why = "There is no room left for a new trade."; }
       else if (fc && fc.noStop.length) { v = "cant_check"; why = `No stop: the loss can go past the limit, it can't be worked out (position ${fc.noStop.join(", ")}). Set a stop on it first.`; }
       else if (room <= 0) { v = "doesnt_fit"; why = `If the open positions reach their stops, ${usd(extra)} more is lost and no room is left for a new trade.`; }
+      else if (fc && fc.stopsHit) { v = "doesnt_fit"; why = `${p.float.name}: if every open position reaches its stop, the open loss is ${fc.known ? "" : "at least "}${usd(fc.stops)}; the limit is ${usd(fc.cap)} and reaching it already counts.`; }
       else if (fc && fc.miss.length) { v = "cant_check"; why = `${p.float.name}: add ${fc.miss.join(", ")}.`; }
       else if (fc && !calc.floatCheck(p.float, x.size, rows, L).fits) { v = "doesnt_fit"; why = `${p.float.name}: with this trade, if every open position reaches its stop, the open loss is ${usd(fc.stops + L)}; the limit is ${usd(fc.cap)} and reaching it already counts.`; }
       else if (L <= room * 0.999) { v = "fits"; why = `Stop-out costs ${usd(L)}; the room is ${usd(room)}${aft}.`; }

@@ -22,12 +22,13 @@ function floatCheck(f, size, rows, trade){
   (rows || []).forEach(function(r, i){
     var o = r[0], s = r[1], ns = !!r[2], eo = (o === '' || o === null || o === undefined), es = (s === '' || s === null || s === undefined);
     if (eo && es && !ns) return;
-    if (eo || !isFinite(Number(o))) { miss.push('the open loss of position ' + (i + 1)); return; }
-    var ov = Math.abs(Number(o));
+    // an empty number is "missing", but what was entered still counts: a stop typed with no open loss is part of the
+    // worst case in full, an open loss typed with no stop too
+    var okO = !eo && isFinite(Number(o)), okS = !es && isFinite(Number(s)), ov = okO ? Math.abs(Number(o)) : 0, sv = okS ? Math.abs(Number(s)) : 0;
+    if (!okO) miss.push('the open loss of position ' + (i + 1));
     if (ns) { now += ov; stops += ov; noStop.push(i + 1); return; }
-    if (es || !isFinite(Number(s))) { miss.push('the loss at the stop of position ' + (i + 1)); return; }
-    var sv = Math.abs(Number(s));
-    now += ov; stops += Math.max(ov, sv); extra += Math.max(0, sv - ov);
+    if (!okS) miss.push('the loss at the stop of position ' + (i + 1));
+    now += ov; stops += Math.max(ov, sv); extra += okO ? Math.max(0, sv - ov) : sv;
   });
   var r = {cap: cap, now: now, stops: stops, extra: extra, room: cap - now, left: cap - stops, miss: miss, noStop: noStop,
            nowHit: now >= cap - 0.005, stopsHit: stops >= cap - 0.005};
