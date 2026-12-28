@@ -222,14 +222,14 @@ function roomBeforeBreach(args, now = new Date()) {
         + (r.daily !== null ? ` Daily floor ${usd(r.daily)}.` : " No daily limit.") + (r.max !== null ? ` Max loss floor ${usd(r.max)}.` : "") });
     if (p.note) res.plan_note = p.note;
     if (p.stage_note) res.stage_note = p.stage_note;
-    if (p.float) res.open_loss_limit = `${p.float.name}${p.float.funded ? " (funded account)" : ""}: limit on the open loss of all positions together ${usd(p.float.pct / 100 * x.size)} (${p.float.pct}% of the starting balance). ${p.float.warn}`.trim();
+    if (p.float) res.open_loss_limit = `${p.float.name}${p.float.funded ? " (funded account)" : ""}: limit on the open loss of all positions together ${usd(p.float.pct / 100 * x.size)} (${p.float.pct}% of the starting balance)${p.float.at === "exceed" ? "; going over it counts" : "; reaching it already counts"}. ${p.float.warn}`.trim();
     // Open-loss limit measured per position: the page's floatCheck and floatWords on the same rows (two lines: now, and if every stop is hit).
     const rows = Array.isArray(args.open_positions) ? args.open_positions.map(o => [o ? o.open_loss : undefined, o ? o.loss_at_stop : undefined, !!(o && o.no_stop)]) : [];
-    const fc = p.float && p.float.rows ? calc.floatCheck(p.float, x.size, rows) : null;
+    const fClosed = args.closed_loss_in_limit;
+    const fc = p.float ? calc.floatCheck(p.float, x.size, rows, null, fClosed) : null;
     if (fc) {
       const w = calc.floatWords(fc, usd);
-      res.open_loss_check = `${p.float.name}: ${w.now}. ${w.worst}.` + (w.nostop ? " " + w.nostop : "")
-        + (rows.length ? "" : " No open_positions given: counted as no open positions.");
+      res.open_loss_check = `${p.float.name}: ${w.now}. ${w.worst}.` + (w.nostop ? " " + w.nostop : "") + (w.none ? " " + w.none : "");
       res.open_loss_state = w.state === "ok" ? "below_limit" : w.state === "bad" ? "limit_reached" : "cant_check";
     }
     if (args.next_trade_loss !== undefined) {
@@ -237,15 +237,44 @@ function roomBeforeBreach(args, now = new Date()) {
       if (!isFinite(L)) throw new ToolError("next_trade_loss: the new trade's loss at its stop, fees included, in dollars.");
       // room for the new trade: the room now minus what the open positions still lose before their stops (the page does the same)
       const extra = fc ? fc.extra : 0, room = r.room - extra, aft = extra > 0 ? " once the open positions reach their stops" : "";
+      // every limit of the plan: a limit the trade is over -> doesnt_fit; a limit not checked -> cant_check, never fits
+      const bad = [], unk = [], notes = [];
       let v, why;
       if (r.room <= 0) { v = "breached"; why = "There is no room left for a new trade."; }
-      else if (fc && fc.noStop.length) { v = "cant_check"; why = `No stop: the loss can go past the limit, it can't be worked out (position ${fc.noStop.join(", ")}). Set a stop on it first.`; }
-      else if (room <= 0) { v = "doesnt_fit"; why = `If the open positions reach their stops, ${usd(extra)} more is lost and no room is left for a new trade.`; }
-      else if (fc && fc.stopsHit) { v = "doesnt_fit"; why = `${p.float.name}: if every open position reaches its stop, the open loss is ${fc.known ? "" : "at least "}${usd(fc.stops)}; the limit is ${usd(fc.cap)} and reaching it already counts.`; }
-      else if (fc && fc.miss.length) { v = "cant_check"; why = `${p.float.name}: add ${fc.miss.join(", ")}.`; }
-      else if (fc && !calc.floatCheck(p.float, x.size, rows, L).fits) { v = "doesnt_fit"; why = `${p.float.name}: with this trade, if every open position reaches its stop, the open loss is ${usd(fc.stops + L)}; the limit is ${usd(fc.cap)} and reaching it already counts.`; }
-      else if (L <= room * 0.999) { v = "fits"; why = `Stop-out costs ${usd(L)}; the room is ${usd(room)}${aft}.`; }
-      else { v = "doesnt_fit"; why = `Stop-out costs ${usd(L)}, more than the ${usd(room)} left${aft}.`; }
+      else {
+        if (room <= 0) bad.push(`If the open positions reach their stops, ${usd(extra)} more is lost and no room is left for a new trade.`);
+        else if (L > room * 0.999) bad.push(`Stop-out costs ${usd(L)}, more than the ${usd(room)} left${aft}.`);
+        if (fc) {
+          const ft = calc.floatCheck(p.float, x.size, rows, L, fClosed), lim = `${p.float.name} ${p.float.pct}% (${usd(fc.cap)})${p.float.funded ? ", funded account" : ""}`;
+          if (fc.stopsHit) bad.push(`${lim}: if every open position reaches its stop, the open loss is ${fc.known ? "" : "at least "}${usd(fc.stops)}; the limit is ${usd(fc.cap)} and ${fc.word}.`);
+          else if (ft.tradeHit) bad.push(`${lim}: with this trade, if every open position reaches its stop, the open loss is ${fc.known ? "" : "at least "}${usd(ft.withTrade)}; the limit is ${usd(fc.cap)} and ${fc.word}.`);
+          else if (fc.noStop.length) unk.push({ label: lim, miss: [`a stop on position ${fc.noStop.join(", ")} (no stop: the loss can go past the limit, it can't be worked out)`] });
+          else if (fc.miss.length) unk.push({ label: lim, miss: fc.miss });
+          if (!rows.length && !unk.length) notes.push(`${p.float.name}: counted with no open positions.`);
+        }
+        if (p.exp) {  // QT Funded exposure: open risk of every position (the larger of open loss and loss at the stop), today's closed loss where it counts
+          const e = p.exp, ec = calc.floatCheck({ pct: e.pct }, x.size, rows), miss = ec.miss.slice(), lim = `${e.name} ${usd(ec.cap)}`;
+          let closed = 0;
+          if (e.closed) { const b = num(args.balance); if (!isFinite(b)) miss.push("the balance now (closed trades only)"); else closed = Math.max(0, (p.daily && p.daily.basis === "max_bal_eq" ? Math.max(x.sod, x.sodEq) : x.sod) - b); }
+          const used = closed + ec.stops, some = miss.length || ec.noStop.length ? "at least " : "";
+          res.exposure_check = `${e.name}: limit ${usd(ec.cap)} (${e.share}% of the daily limit); ${e.what}. Used ${some}${usd(used)}.` + (rows.length ? "" : " Counted with no open positions.");
+          if (used >= ec.cap - 0.005) bad.push(`${lim}: open risk ${some}${usd(used)} already; reaching the limit already breaks the rule.`);
+          else if (used + L >= ec.cap - 0.005) bad.push(`${lim}: open risk with this trade ${some}${usd(used + L)}; reaching the limit already breaks the rule.`);
+          else if (ec.noStop.length) unk.push({ label: lim, miss: [`a stop on position ${ec.noStop.join(", ")} (no stop: the loss can go past the limit, it can't be worked out)`] });
+          else if (miss.length) unk.push({ label: lim, miss });
+        }
+        const g = { open: args.same_group_open_loss, closed: args.same_group_closed_loss };
+        calc.ruleChecks(p, { size: x.size, eq: x.eq, bal: num(args.balance) }, L, g).forEach(c => {
+          if (c.state === "over") bad.push(calc.ruleWhy(c, usd));
+          else if (c.state === "miss") unk.push({ label: c.label, miss: c.miss });
+          else if (c.state === "warn") notes.push(`Firm rule, not worked out here: ${c.label}.`);
+        });
+        const dm = room > 0 && L <= room * 0.999;
+        if (bad.length) { v = "doesnt_fit"; why = bad.join(" ") + (dm ? ` Daily and max loss: the stop-out costs ${usd(L)}; the room is ${usd(room)}${aft}.` : ""); }
+        else if (unk.length) { v = "cant_check"; why = `Fits the daily and max loss (stop-out ${usd(L)}; room ${usd(room)}${aft}). Not checked: ${unk.map(u => u.label).join("; ")}. Missing: ${[].concat(...unk.map(u => u.miss)).join(", ")}.`; }
+        else { v = "fits"; why = `Stop-out costs ${usd(L)}; the room is ${usd(room)}${aft}.`; }
+        if (notes.length) why += " " + notes.join(" ");
+      }
       res.next_trade = { verdict: v, why };
     }
     if (p.daily && p.daily.basis === "high_closed_balance_24h") res.daily_basis = "start_of_day_balance here means the highest closed balance of the last 24 hours.";
