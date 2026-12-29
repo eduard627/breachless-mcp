@@ -128,17 +128,17 @@ const handler = createMcpHandler(server => {
     title: "Room before a breach",
     description: "The calculator of the firm's page on breachless.dev: daily floor, max-loss floor, which binds, and the room left in dollars. "
       + "CFD and crypto plans: size in dollars, start_of_day_balance, equity, highest_balance (trailing or step plans), start_of_day_equity (plans that use "
-      + "the higher of balance and equity), highest_closed_balance_24h (plans whose pages also measure the daily loss from the highest closed balance of the last 24 hours: required there, the floor uses the higher base); stage (e.g. phase_1, funded) where the plan's limits differ by stage. Futures plans: plan and stage, size (e.g. 50K), start_of_day_balance (balance at the start of this trading day), "
+      + "the higher of balance and equity); stage (e.g. phase_1, funded) where the plan's limits differ by stage. Futures plans: plan and stage, size (e.g. 50K), start_of_day_balance (balance at the start of this trading day), cohort (only for an older group of accounts with other limits, e.g. before_2026_11_05 for older FTMO Futures Growth evaluations; left out: the current rules), "
       + "equity, highest_balance (highest end-of-day balance), payout_done, minis, micros. Optional for CFD and crypto plans: next_trade_loss (a planned trade's loss at its stop, fees included: fits or not), open_positions (open_loss and loss_at_stop of each open position, or no_stop: true for a position without a stop, for plans whose open-loss limit the calculator checks per position; the room for next_trade_loss then leaves out what the open positions still lose before their stops; given or not, the open-loss limit is checked with the next trade), balance (closed trades only; rules measured from the lower of balance and equity), same_group_open_loss and same_group_closed_loss (the loss now on the asset, symbol or trade idea of the next trade, for per-asset, per-symbol and per-trade-idea limits), closed_loss_in_limit (the closed loss an open-loss limit also counts, where the firm counts it). A limit that cannot be checked from what is given makes the verdict cant_check, never fits. It does not size positions." + NOTE,
     inputSchema: z.object({
       firm: z.string().max(80),
       plan: z.string().max(80),
       stage: z.string().max(40).optional(),
+      cohort: z.string().max(60).optional(),
       size: z.union([z.number(), z.string().max(20)]),
       start_of_day_balance: NUM.optional(),
       equity: NUM,
       start_of_day_equity: NUM.optional(),
-      highest_closed_balance_24h: NUM.optional(),
       highest_balance: NUM.optional(),
       payout_done: z.boolean().optional(),
       minis: NUM.optional(),

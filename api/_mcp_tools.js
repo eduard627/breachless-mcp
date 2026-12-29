@@ -191,7 +191,7 @@ function roomBeforeBreach(args, now = new Date()) {
     if (pick.length !== 1) throw new ToolError(`This plan has different limits by stage. Give stage, or use one of: ${staged.map(p => `${p.id} (${p.label})`).join("; ")}.`);
     cfd = pick;
   }
-  const fut = (C.futures || []).filter(p => norm(p.plan) === want || norm(p.id) === want || norm(p.label).includes(want)
+  let fut = (C.futures || []).filter(p => norm(p.plan) === want || norm(p.id) === want || norm(p.label).includes(want)
     || norm((f.plans.find(q => q.id === p.plan) || {}).name).includes(want));
   const choices = (C.cfd || []).map(p => p.id).concat((C.futures || []).map(p => p.id));
   if (!want || (!cfd.length && !fut.length)) throw new ToolError(`Name the plan. ${f.name} calculator plans: ${choices.join(", ")}.`);
@@ -203,14 +203,11 @@ function roomBeforeBreach(args, now = new Date()) {
       return finish(Object.assign(res, { plan: p.id, plan_label: p.label,
         use_page_calculator: `Use the calculator on ${f.page}#calculator: ${p.page_only}.` }));
     }
-    const x = { size: num(args.size), sod: num(args.start_of_day_balance), sodEq: num(args.start_of_day_equity), hcb: num(args.highest_closed_balance_24h), eq: num(args.equity),
+    const x = { size: num(args.size), sod: num(args.start_of_day_balance), sodEq: num(args.start_of_day_equity), eq: num(args.equity),
       peak: num(args.highest_balance), paid: !!(p.max && p.max.payoutLock && args.payout_done) };
     if (!isFinite(x.size) || x.size <= 0) throw new ToolError("size: the account size in dollars, e.g. 100000.");
     if (!isFinite(x.eq)) throw new ToolError("equity: the equity now, in dollars.");
     if (p.daily && !isFinite(x.sod)) throw new ToolError("start_of_day_balance: the balance (or equity, if the plan uses equity) at the last day start.");
-    if (p.daily && p.daily.alt === "hcb24" && !isFinite(x.hcb)) {
-      throw new ToolError("highest_closed_balance_24h: this firm's pages measure the daily loss from two bases (equity at the day start, and the highest closed balance of the last 24 hours) and neither is stricter in every case; give both, the floor uses the higher one. Without it there is no room to give.");
-    }
     if (!isFinite(x.sodEq)) x.sodEq = x.sod;
     if (!isFinite(x.peak)) x.peak = 0;
     const r = calc.floors(p, x);
@@ -279,13 +276,22 @@ function roomBeforeBreach(args, now = new Date()) {
     }
     if (p.daily && p.daily.basis === "high_closed_balance_24h") res.daily_basis = "start_of_day_balance here means the highest closed balance of the last 24 hours.";
     if (p.daily && p.daily.basis === "sod_equity") res.daily_basis = "start_of_day_balance here means the equity at the day start.";
-    if (p.daily && p.daily.alt === "hcb24") res.daily_basis = "start_of_day_balance here means the equity at the day start; the daily floor is measured from the higher of it and highest_closed_balance_24h (the firm's pages give both bases).";
     if (p.max && p.max.mode === "step_lock") res.highest_balance_meaning = `The ${p.max.trigon === "balance" ? "balance" : "equity"} when it first reached +${p.max.trig}% (leave it out if not yet).`;
     if (f.day_start) res.next_day_start = withNext(f.day_start, now).utc;
     const own = f.plans.find(q => p.id === q.id || p.id.startsWith(q.id + "_"));
     if (own && own.day_start) res.next_day_start = withNext(own.day_start, now).utc;
   } else {
     let p = fut.find(q => norm(q.id) === want);
+    // an older group of accounts with its own max loss (FTMO Futures Growth): its entries only when cohort names it;
+    // without cohort the current rules, with a line that the group has other amounts
+    const coh = norm(args.cohort);
+    if (!p) {
+      const groups = fut.filter(q => q.cohort);
+      if (coh && !groups.some(q => norm(q.cohort) === coh)) {
+        throw new ToolError(groups.length ? `cohort: one of ${[...new Set(groups.map(q => q.cohort))].join(", ")}, or leave it out for the current rules.` : "cohort: this plan has no older group of accounts with other limits; leave it out.");
+      }
+      fut = fut.filter(q => coh ? norm(q.cohort) === coh : !q.cohort);
+    }
     if (!p) {
       const st = norm(args.stage);
       const cand = fut.filter(q => !st || norm(q.id) === st || norm(q.id.split("__")[1]).includes(st) || norm(q.label).includes(st));
@@ -326,6 +332,8 @@ function roomBeforeBreach(args, now = new Date()) {
     else if (r.daily !== null && r.soft) res.daily_limit_kind = "pause (soft: hitting it ends the trading day, the account is not failed)";
     if (start !== sizes[key]) res.balance_scale = `This stage starts at a balance of ${usd(start)}, not ${usd(sizes[key])}: give start_of_day_balance, highest_balance and equity as the dashboard shows them on that scale.`;
     if (p.dailyNone) res.daily_note = p.dailyNone;
+    if (p.cohort) res.cohort = p.cohort;
+    if (p.cohorts_other) res.other_account_groups = p.cohorts_other.map(c => `${c.note} Give cohort "${c.cohort}" for them.`).join(" ");
     if (p.note) res.plan_note = p.note;
     // the page's line under the calculator for this plan: commissions are not in these numbers
     if (C.costs_by_plan && C.costs_by_plan[p.plan]) res.commissions_note = C.costs_by_plan[p.plan];
