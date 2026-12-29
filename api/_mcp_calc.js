@@ -3,7 +3,7 @@
 function floors(p, x){
   var daily = null, maxf = null;
   if (p.daily) {
-    var base = p.daily.basis === 'max_bal_eq' ? Math.max(x.sod, x.sodEq) : p.daily.alt === 'hcb24' ? Math.max(x.sod, x.hcb) : x.sod;
+    var base = p.daily.basis === 'max_bal_eq' ? Math.max(x.sod, x.sodEq) : p.daily.basis === 'trailing_peak' ? Math.max(x.hed, x.eq) : p.daily.alt === 'hcb24' ? Math.max(x.sod, x.hcb) : x.sod;
     daily = base - p.daily.pct / 100 * (p.daily.of === 'initial_balance' ? x.size : p.daily.of === 'lower_of_initial_and_base' ? Math.min(x.size, base) : base);
   }
   if (p.max) {

@@ -205,7 +205,7 @@ function roomBeforeBreach(args, now = new Date()) {
       return finish(Object.assign(res, { plan: p.id, plan_label: p.label,
         use_page_calculator: `Use the calculator on ${f.page}#calculator: ${p.page_only}.` }));
     }
-    const x = { size: num(args.size), sod: num(args.start_of_day_balance), sodEq: num(args.start_of_day_equity), eq: num(args.equity),
+    const x = { size: num(args.size), sod: num(args.start_of_day_balance), sodEq: num(args.start_of_day_equity), hed: num(args.highest_equity_today), eq: num(args.equity),
       peak: num(args.highest_balance), paid: !!(p.max && p.max.payoutLock && args.payout_done) };
     if (!isFinite(x.size) || x.size <= 0) throw new ToolError("size: the account size in dollars, e.g. 100000.");
     if (!isFinite(x.eq)) throw new ToolError("equity: the equity now, in dollars.");
@@ -216,15 +216,12 @@ function roomBeforeBreach(args, now = new Date()) {
     if (needEq && !isFinite(x.sodEq)) throw new ToolError(db === "sod_equity"
       ? "start_of_day_equity is needed: this plan's daily limit is measured from the equity at the last day start (open positions included), not from the balance. No room is shown without it."
       : "start_of_day_equity is needed as well as start_of_day_balance: this plan's daily limit is measured from the higher of the two at the last day start. No room is shown without it.");
-    if (needBal && !isFinite(x.sod)) throw new ToolError(db === "trailing_peak"
-      ? "start_of_day_balance: the balance at the last day start (the daily floor is measured from the highest of it, start_of_day_equity and highest_balance)."
-      : "start_of_day_balance: the balance at the last day start.");
+    if (db === "trailing_peak" && !isFinite(x.hed)) throw new ToolError("highest_equity_today is needed: this plan's daily floor follows the highest equity of the day (open positions included), measured from the day start. No room is shown without it.");
+    if (needBal && db !== "trailing_peak" && !isFinite(x.sod)) throw new ToolError("start_of_day_balance: the balance at the last day start.");
     if (!isFinite(x.peak)) x.peak = 0;
     // the page's floors() reads the day-start value from sod (its field is labelled "Equity at ..." for equity-based plans)
     const xc = Object.assign({}, x);
     if (db === "sod_equity") xc.sod = x.sodEq;
-    // highest equity point (Audacity FTP Instant): not asked separately; the highest of the values given, never lower
-    if (db === "trailing_peak") xc.sod = Math.max(x.sod, isFinite(x.sodEq) ? x.sodEq : -Infinity, x.peak || -Infinity);
     if (!isFinite(xc.sodEq)) xc.sodEq = xc.sod;
     const r = calc.floors(p, xc);
     Object.assign(res, { plan: p.id, plan_label: p.label, inputs: x,
@@ -293,7 +290,7 @@ function roomBeforeBreach(args, now = new Date()) {
     if (db === "sod_equity") res.daily_basis = "Daily limit measured from start_of_day_equity (the equity at the last day start).";
     if (db === "max_bal_eq") res.daily_basis = "Daily limit measured from the higher of start_of_day_balance and start_of_day_equity.";
     if (db === "sod_balance" || db === "balance") res.daily_basis = "Daily limit measured from start_of_day_balance.";
-    if (db === "trailing_peak") res.daily_basis = "Daily limit measured from the highest equity point; counted from the highest of start_of_day_balance, start_of_day_equity and highest_balance.";
+    if (db === "trailing_peak") res.daily_basis = "Daily floor measured from the highest equity of the day (highest_equity_today, or the equity now when higher).";
     if (p.max && p.max.mode === "step_lock") res.highest_balance_meaning = `The ${p.max.trigon === "balance" ? "balance" : "equity"} when it first reached +${p.max.trig}% (leave it out if not yet).`;
     if (f.day_start) res.next_day_start = withNext(f.day_start, now).utc;
     const own = f.plans.find(q => p.id === q.id || p.id.startsWith(q.id + "_"));
