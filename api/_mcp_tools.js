@@ -41,7 +41,9 @@ function findPlans(f, q) {
 }
 
 function base(f) {
-  return { firm: f.firm, name: f.name, page: f.page, rules_file: f.md, checked: f.checked };
+  const o = { firm: f.firm, name: f.name, page: f.page, rules_file: f.md, checked: f.checked };
+  if (f.older_accounts) o.older_accounts = f.older_accounts;  // older accounts with other rules: the firm's own pages
+  return o;
 }
 
 function finish(o) {
