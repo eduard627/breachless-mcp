@@ -279,11 +279,13 @@ function roomBeforeBreach(args, now = new Date()) {
           if (c.state === "over") bad.push(calc.ruleWhy(c, usd));
           else if (c.state === "miss") unk.push({ label: c.label, miss: c.miss });
           else if (c.state === "warn") notes.push(`Firm rule, not worked out here: ${c.label}.`);
-          if (c.may) may.push(c.may);  // a lower limit this account may have (OneFunded: 1% after a second Challenge breach)
+          if (c.may) may.push(c.may);  // a lower limit this account may have (OneFunded: 1% after earlier breaches)
         });
         const dm = room > 0 && L <= room * 0.999;
         if (bad.length) { v = "doesnt_fit"; why = bad.join(" ") + (dm ? ` Daily and max loss: the stop-out costs ${usd(L)}; the room is ${usd(room)}${aft}.` : ""); }
         else if (unk.length) { v = "cant_check"; why = `Fits the daily and max loss (stop-out ${usd(L)}; room ${usd(room)}${aft}). Not checked: ${unk.map(u => u.label).join("; ")}. Missing: ${[].concat(...unk.map(u => u.miss)).join(", ")}.`; }
+        // a lower limit the account may have: never "fits", an agent may read the verdict alone
+        else if (may.length) { v = "cant_check"; why = `Daily and max loss: the stop-out costs ${usd(L)}; the room is ${usd(room)}${aft}.`; }
         else { v = "fits"; why = `Stop-out costs ${usd(L)}; the room is ${usd(room)}${aft}.`; }
         if (may.length && !bad.length) why += " " + may.join(" ");
         if (notes.length) why += " " + notes.join(" ");
