@@ -249,7 +249,7 @@ function roomBeforeBreach(args, now = new Date()) {
       // room for the new trade: the room now minus what the open positions still lose before their stops (the page does the same)
       const extra = fc ? fc.extra : 0, room = r.room - extra, aft = extra > 0 ? " once the open positions reach their stops" : "";
       // every limit of the plan: a limit the trade is over -> doesnt_fit; a limit not checked -> cant_check, never fits
-      const bad = [], unk = [], notes = [];
+      const bad = [], unk = [], notes = [], may = [];
       let v, why;
       if (r.room <= 0) { v = "breached"; why = "There is no room left for a new trade."; }
       else {
@@ -279,11 +279,13 @@ function roomBeforeBreach(args, now = new Date()) {
           if (c.state === "over") bad.push(calc.ruleWhy(c, usd));
           else if (c.state === "miss") unk.push({ label: c.label, miss: c.miss });
           else if (c.state === "warn") notes.push(`Firm rule, not worked out here: ${c.label}.`);
+          if (c.may) may.push(c.may);  // a lower limit this account may have (OneFunded: 1% after a second Challenge breach)
         });
         const dm = room > 0 && L <= room * 0.999;
         if (bad.length) { v = "doesnt_fit"; why = bad.join(" ") + (dm ? ` Daily and max loss: the stop-out costs ${usd(L)}; the room is ${usd(room)}${aft}.` : ""); }
         else if (unk.length) { v = "cant_check"; why = `Fits the daily and max loss (stop-out ${usd(L)}; room ${usd(room)}${aft}). Not checked: ${unk.map(u => u.label).join("; ")}. Missing: ${[].concat(...unk.map(u => u.miss)).join(", ")}.`; }
         else { v = "fits"; why = `Stop-out costs ${usd(L)}; the room is ${usd(room)}${aft}.`; }
+        if (may.length && !bad.length) why += " " + may.join(" ");
         if (notes.length) why += " " + notes.join(" ");
       }
       res.next_trade = { verdict: v, why };

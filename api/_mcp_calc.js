@@ -75,6 +75,7 @@ function ruleChecks(p, x, L, g){
       var used = (go ? Math.abs(Number(g.open)) : 0) + (c.closed && g && has(g.closed) ? Math.abs(Number(g.closed)) : 0);
       r.unit = unit; r.v = used + L;
       if (over(r.v, cap)) { r.state = 'over'; r.atLeast = !(go && gc); return r; }
+      if (c.later && r.v > x.size * c.later.pct / 100 + 0.005) r.may = c.later.text;
       if (!go) miss.push('the open loss on the ' + unit + ' of this trade');
       if (!gc) miss.push('the closed loss on that ' + unit + (c.unit === 'symbol today' ? ' today' : ''));
       r.state = miss.length ? 'miss' : 'ok'; return r;
