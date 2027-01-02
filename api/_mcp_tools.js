@@ -36,7 +36,7 @@ function findPlans(f, q) {
   const n = norm(q);
   let hit = f.plans.filter(p => norm(p.id) === n || norm(p.name) === n);
   if (!hit.length) hit = f.plans.filter(p => norm(p.name).includes(n) || norm(p.id).includes(n));
-  if (!hit.length) throw new ToolError(`${f.name} has no plan "${String(q).slice(0, 60)}". Plans: ${f.plans.map(p => `${p.name} (${p.id})`).join("; ")}.`);
+  if (!hit.length) throw new ToolError(`${f.name} has no plan "${String(q).slice(0, 60)}". Plans: ${f.plans.map(p => `${p.name} (${p.id}${p.sold ? "" : ", no longer sold"})`).join("; ")}.`);
   return hit;
 }
 
@@ -133,7 +133,8 @@ function getRules(args, now = new Date()) {
   if (size(o) > MAX_CHARS) {
     return finish(Object.assign(base(f), {
       too_long: `All rules of every ${f.name} plan are too long for one answer. Ask for one plan or one topic.`,
-      plans: f.plans.map(p => ({ id: p.id, name: p.name, line: p.line })), topics: Object.keys(data().topics),
+      plans: f.plans.map(p => Object.assign({ id: p.id, name: p.name, line: p.line }, p.sold ? {} : { sold: false })),
+      sold_meaning: "sold: false = the firm no longer sells this plan to new buyers; the rules are for accounts bought earlier.", topics: Object.keys(data().topics),
     }));
   }
   return finish(o);

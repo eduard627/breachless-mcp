@@ -2,7 +2,7 @@
 
 [![Breachless MCP connector](https://glama.ai/mcp/connectors/dev.breachless/rules/badges/score.svg)](https://glama.ai/mcp/connectors/dev.breachless/rules)
 
-Prop firm rules for 53 firms, for AI assistants. Each rule comes in the firm's own words, with a link to the firm's page and the date we checked it. A monitor reads the firms' rule pages every day.
+Prop firm rules for 57 firms, for AI assistants. Each rule comes in the firm's own words, with a link to the firm's page and the date we checked it. A monitor reads the firms' rule pages every day.
 
 The firm's dashboard is the final word.
 
